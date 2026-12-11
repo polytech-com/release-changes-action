@@ -11,19 +11,20 @@ if [[ $GITHUB_REF_NAME == */merge ]]; then
   exit 0
 fi
 
-# Baseline on the latest published release (via gh), not the newest local tag:
-# reused runners keep stale tags and branch prerelease tags aren't boundaries.
-RELEASE_LATEST=$(gh release list --limit 100 --json tagName,isLatest \
-  --jq '.[] | select(.isLatest) | .tagName')
+# Baseline on the latest published release, not the newest local tag: reused
+# runners keep stale tags and branch prereleases aren't release boundaries.
+# `gh release view` (no tag) reads the latest release directly; empty = none.
+if ! RELEASE_LATEST=$(gh release view --json tagName --jq '.tagName' 2>/dev/null); then
+  RELEASE_LATEST=""
+fi
 
 if [[ -z $RELEASE_LATEST ]]; then
   # No published release yet: everything up to the commit is a change.
   RELEASE_CHANGES=$(git rev-list --count "$GITHUB_SHA")
 else
-  # The release tag may not be present locally; fetch it before diffing.
-  if ! git rev-parse -q --verify "refs/tags/$RELEASE_LATEST^{commit}" >/dev/null; then
-    git fetch --no-tags origin "refs/tags/$RELEASE_LATEST:refs/tags/$RELEASE_LATEST"
-  fi
+  # Force-refresh the tag: on a reused runner a local tag may exist but point
+  # at a stale commit after being moved or recreated on origin.
+  git fetch --no-tags --force origin "refs/tags/$RELEASE_LATEST:refs/tags/$RELEASE_LATEST"
   RELEASE_CHANGES=$(git rev-list --count "$RELEASE_LATEST..$GITHUB_SHA")
 fi
 

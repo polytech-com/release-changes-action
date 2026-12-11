@@ -17,7 +17,7 @@ outputs:
     description: "Indicates if there are changes from the latest release"
     value: ${{ steps.run.outputs.changes }}
   latest:
-    description: "The lastest release on the workflow branch"
+    description: "The tag of the latest published release used as the baseline"
     value: ${{ steps.run.outputs.latest }}
 runs:
   using: "composite"
